@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片字幕生成器</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;margin:24px;color:#222}
+.container{max-width:920px;margin:0 auto}
+h1{font-size:20px;margin-bottom:16px}
+.row{margin-bottom:12px}
+label{margin-right:8px}
+input[type="number"]{width:90px;padding:6px;margin-right:12px}
+input[type="color"]{margin-right:12px}
+textarea{width:100%;height:160px;padding:10px;box-sizing:border-box}
+button{background:#4CAF50;color:#fff;border:0;border-radius:6px;padding:10px 16px;margin-right:12px;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#uploadedPreview{max-width:100%;display:block;margin-top:12px}
+#resultImage{max-width:100%;display:block;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>图片字幕生成器</h1>
+<div class="row">
+<input id="fileInput" type="file" accept="image/*">
+<span id="fileName"></span>
+</div>
+<div class="row controls">
+<div>
+<label for="subtitleHeight">字幕高度(px):</label>
+<input id="subtitleHeight" type="number" value="40" min="10" max="300">
+</div>
+<div>
+<label for="fontSize">字体大小(px):</label>
+<input id="fontSize" type="number" value="20" min="12" max="120">
+</div>
+<div>
+<label for="fontColor">字体颜色:</label>
+<input id="fontColor" type="color" value="#FFFFFF">
+</div>
+<div>
+<label for="strokeColor">轮廓颜色:</label>
+<input id="strokeColor" type="color" value="#000000">
+</div>
+</div>
+<div class="row">
+<textarea id="textInput" placeholder="每行一条字幕"></textarea>
+</div>
+<div class="row">
+<button id="generateBtn">生成字幕图片</button>
+<button id="saveBtn" disabled>保存图片</button>
+<span id="status"></span>
+</div>
+<img id="uploadedPreview" alt="">
+<img id="resultImage" alt="">
+</div>
+<script>
+var fileInput=document.getElementById('fileInput');
+var fileNameSpan=document.getElementById('fileName');
+var subtitleHeightInput=document.getElementById('subtitleHeight');
+var fontSizeInput=document.getElementById('fontSize');
+var fontColorInput=document.getElementById('fontColor');
+var strokeColorInput=document.getElementById('strokeColor');
+var textInput=document.getElementById('textInput');
+var generateBtn=document.getElementById('generateBtn');
+var saveBtn=document.getElementById('saveBtn');
+var uploadedPreview=document.getElementById('uploadedPreview');
+var resultImage=document.getElementById('resultImage');
+var statusEl=document.getElementById('status');
+var loadedImage=null;
+fileInput.addEventListener('change',function(){
+var f=fileInput.files[0];
+if(!f){loadedImage=null;uploadedPreview.src='';fileNameSpan.textContent='';return}
+fileNameSpan.textContent=f.name;
+var reader=new FileReader();
+reader.onload=function(e){
+var img=new Image();
+img.onload=function(){
+loadedImage=img;
+uploadedPreview.src=e.target.result;
+};
+img.src=e.target.result;
+};
+reader.readAsDataURL(f);
+});
+function drawOutlinedText(ctx,text,x,y,fontSize,fontColor,strokeColor){
+ctx.font=fontSize+'px Arial';
+ctx.textAlign='center';
+ctx.textBaseline='middle';
+ctx.lineJoin='round';
+ctx.miterLimit=2;
+ctx.strokeStyle=strokeColor;
+ctx.fillStyle=fontColor;
+ctx.lineWidth=Math.max(2,Math.floor(fontSize/10));
+ctx.strokeText(text,x,y);
+ctx.fillText(text,x,y);
+}
+function generate(){
+statusEl.textContent='';
+if(!loadedImage){statusEl.textContent='请先上传图片';return}
+var h=parseInt(subtitleHeightInput.value,10);
+var fs=parseInt(fontSizeInput.value,10);
+var fc=fontColorInput.value;
+var sc=strokeColorInput.value;
+var lines=textInput.value.split('\n').map(function(s){return s.trim()}).filter(function(s){return s.length>0});
+if(lines.length===0){statusEl.textContent='请输入字幕文本';resultImage.src='';saveBtn.disabled=true;return}
+var baseW=loadedImage.width;
+var baseH=loadedImage.height;
+var extraCount=Math.max(0,lines.length-1);
+var canvas=document.createElement('canvas');
+canvas.width=baseW;
+canvas.height=baseH+extraCount*h;
+var ctx=canvas.getContext('2d');
+ctx.drawImage(loadedImage,0,0);
+var firstY=baseH-h/2;
+drawOutlinedText(ctx,lines[0],baseW/2,firstY,fs,fc,sc);
+for(var i=1;i<lines.length;i++){
+var destY=baseH+(i-1)*h;
+ctx.drawImage(loadedImage,0,baseH-h,baseW,h,0,destY,baseW,h);
+var textY=destY+h/2;
+drawOutlinedText(ctx,lines[i],baseW/2,textY,fs,fc,sc);
+}
+var url=canvas.toDataURL('image/png');
+resultImage.src=url;
+saveBtn.disabled=false;
+saveBtn.onclick=function(){
+var a=document.createElement('a');
+a.href=url;
+a.download='subtitle_'+Date.now()+'.png';
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+};
+}
+generateBtn.addEventListener('click',generate);
+</script>
+</body>
+</html>
